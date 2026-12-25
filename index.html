@@ -1,1 +1,67 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Perry Athletic Hall of Fame</title>
+<style>
+body{margin:0;background:#fff;color:#111;font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+header{background:#000;color:#fff;text-align:center;padding:28px 14px 20px;border-bottom:10px solid #FFD100}
+header img{height:110px;max-width:60%;object-fit:contain}
+h1{font-size:24px;margin:10px 0 0;text-transform:uppercase;letter-spacing:1px}
+main{max-width:720px;margin:auto;padding:8px 16px 40px}
+h2{font-size:17px;margin:26px 0 4px;padding-bottom:6px;border-bottom:4px solid #FFD100}
+details{border-bottom:1px solid #ddd;padding:12px 0}
+summary{cursor:pointer;font-weight:700;font-size:16px}
+summary span{display:block;font-weight:400;font-size:12px;color:#666}
+p{font-size:15px;line-height:1.6;white-space:pre-line;margin:10px 0 0}
+</style>
+</head>
+<body>
+<header>
+<img src="Mass. Perry Black P.png" alt="" onerror="this.remove()">
+<h1>Perry Athletic Hall of Fame</h1>
+</header>
+<main id="list">Loading…</main>
+<script>
+const URL_CSV = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRhJm3MXgeKJi4K06WZC4NGSlpGgoNs7T11AJeRelVJ4VST9WB2t0EIiaKWvOcpENIxA_4McFGm2ys1/pub?gid=0&single=true&output=csv';
+const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function parseCSV(text) {
+  const rows = []; let row = [], v = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c !== '"') v += c; else if (text[i+1] === '"') { v += c; i++; } else q = false; }
+    else if (c === '"') q = true;
+    else if (c === ',') { row.push(v); v = ''; }
+    else if (c === '\n') { row.push(v); rows.push(row); row = []; v = ''; }
+    else if (c !== '\r') v += c;
+  }
+  row.push(v); rows.push(row);
+  return rows;
+}
+async function load() {
+  const list = document.getElementById('list');
+  try {
+    const res = await fetch(URL_CSV);
+    if (!res.ok) throw new Error(res.status);
+    const rows = parseCSV(await res.text());
+    const head = rows[0].map(h => h.trim().toLowerCase());
+    const years = {};
+    rows.slice(1).forEach(r => {
+      const get = n => (r[head.indexOf(n)] || '').trim();
+      if (!get('full name')) return;
+      (years[get('year inducted')] ||= []).push({ name: get('full name'), last: get('last name'), bio: get('bio'),
+        sport: get('sport').split(/\n+/).map(x => x.trim()).filter(Boolean).join(' · ') });
+    });
+    list.innerHTML = Object.keys(years).sort((a, b) => b - a).map(y => `<h2>Class of ${esc(y)}</h2>` +
+      years[y].sort((a, b) => a.last.localeCompare(b.last)).map(p =>
+        `<details><summary>${esc(p.name)}<span>${esc(p.sport)}</span></summary><p>${esc(p.bio || 'Bio coming soon.')}</p></details>`).join('')).join('');
+  } catch (e) {
+    list.textContent = "Couldn't load the Hall of Fame right now. Please try again.";
+  }
+}
+load();
+</script>
+</body>
+</html>
