@@ -16,6 +16,9 @@ details{border-bottom:1px solid #ddd;padding:12px 0}
 summary{cursor:pointer;font-weight:700;font-size:16px}
 summary span{display:block;font-weight:400;font-size:12px;color:#666}
 p{font-size:15px;line-height:1.6;white-space:pre-line;margin:10px 0 0}
+nav{display:flex;gap:8px;justify-content:center;margin-top:14px}
+button{font:inherit;font-weight:700;font-size:14px;padding:8px 18px;border:2px solid #000;border-radius:20px;background:#fff;color:#000;cursor:pointer}
+button.on{background:#FFD100}
 </style>
 </head>
 <body>
@@ -23,7 +26,10 @@ p{font-size:15px;line-height:1.6;white-space:pre-line;margin:10px 0 0}
 <img src="Mass. Perry Black P.png" alt="" onerror="this.remove()">
 <h1><span>Perry Athletic</span> <span>Hall of Fame</span></h1>
 </header>
-<main id="list">Loading…</main>
+<main>
+<nav><button data-v="class" class="on">By Class</button><button data-v="name">By Last Name</button></nav>
+<div id="list">Loading…</div>
+</main>
 <script>
 const URL_CSV = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRhJm3MXgeKJi4K06WZC4NGSlpGgoNs7T11AJeRelVJ4VST9WB2t0EIiaKWvOcpENIxA_4McFGm2ys1/pub?gid=0&single=true&output=csv';
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -54,9 +60,18 @@ async function load() {
       (years[get('year inducted')] ||= []).push({ name: get('full name'), last: get('last name'), bio: get('bio'),
         sport: get('sport').split(/\n+/).map(x => x.trim()).filter(Boolean).join(' · ') });
     });
-    list.innerHTML = Object.keys(years).sort((a, b) => b - a).map(y => `<h2>Class of ${esc(y)}</h2>` +
-      years[y].sort((a, b) => a.last.localeCompare(b.last)).map(p =>
-        `<details><summary>${esc(p.name)}<span>${esc(p.sport)}</span></summary><p>${esc(p.bio || 'Bio coming soon.')}</p></details>`).join('')).join('');
+    const byName = (a, b) => a.last.localeCompare(b.last) || a.name.localeCompare(b.name);
+    const people = Object.entries(years).flatMap(([y, l]) => l.map(p => ({ ...p, year: y })));
+    const entry = (p, sub) => `<details><summary>${esc(p.name)}<span>${esc(sub)}</span></summary><p>${esc(p.bio || 'Bio coming soon.')}</p></details>`;
+    const show = view => {
+      list.innerHTML = view === 'name'
+        ? people.sort(byName).map(p => entry(p, ['Class of ' + p.year, p.sport].filter(Boolean).join(' · '))).join('')
+        : Object.keys(years).sort((a, b) => b - a).map(y => `<h2>Class of ${esc(y)}</h2>` +
+            years[y].sort(byName).map(p => entry(p, p.sport)).join('')).join('');
+      document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x.dataset.v === view));
+    };
+    document.querySelectorAll('nav button').forEach(x => x.onclick = () => show(x.dataset.v));
+    show('class');
   } catch (e) {
     list.textContent = "Couldn't load the Hall of Fame right now. Please try again.";
   }
