@@ -68,14 +68,23 @@ async function load() {
     const byName = (a, b) => a.last.localeCompare(b.last) || a.name.localeCompare(b.name);
     const people = Object.entries(years).flatMap(([y, l]) => l.map(p => ({ ...p, year: y })));
     const entry = (p, sub) => `<details><summary>${esc(p.name)}<span>${esc(sub)}</span></summary><p>${esc(p.bio || 'Bio coming soon.')}</p></details>`;
+    let current = 'class', flipped = false;
     const show = view => {
+      flipped = view === current ? flipped : false;
+      current = view;
+      const dir = flipped ? -1 : 1;
       list.innerHTML = view === 'name'
-        ? people.sort(byName).map(p => entry(p, ['Class of ' + p.year, p.sport].filter(Boolean).join(' · '))).join('')
-        : Object.keys(years).sort((a, b) => b - a).map(y => `<h2>Class of ${esc(y)}</h2>` +
+        ? people.sort((a, b) => dir * byName(a, b)).map(p => entry(p, ['Class of ' + p.year, p.sport].filter(Boolean).join(' · '))).join('')
+        : Object.keys(years).sort((a, b) => dir * (b - a)).map(y => `<h2>Class of ${esc(y)}</h2>` +
             years[y].sort(byName).map(p => entry(p, p.sport)).join('')).join('');
-      document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x.dataset.v === view));
+      document.querySelectorAll('nav button').forEach(x => {
+        const on = x.dataset.v === view;
+        x.classList.toggle('on', on);
+        const rev = on && flipped;
+        x.textContent = x.dataset.v === 'class' ? 'By Class ' + (rev ? '↑' : '↓') : 'By Last Name ' + (rev ? 'Z–A' : 'A–Z');
+      });
     };
-    document.querySelectorAll('nav button').forEach(x => x.onclick = () => show(x.dataset.v));
+    document.querySelectorAll('nav button').forEach(x => x.onclick = () => { if (x.dataset.v === current) flipped = !flipped; show(x.dataset.v); });
     show('class');
   } catch (e) {
     list.textContent = "Couldn't load the Hall of Fame right now. Please try again.";
